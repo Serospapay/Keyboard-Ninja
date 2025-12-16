@@ -1,22 +1,20 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { KEYBOARD_LAYOUT } from '@/lib/keyboardLayout';
-import { Key } from './Key';
+import { KEYBOARD_LAYOUTS } from '@/lib/keyboardLayout';
 import { useTypingStore } from '@/store/useTypingStore';
+import { motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 export const VirtualKeyboard = () => {
     const [activeKeys, setActiveKeys] = useState<Set<string>>(new Set());
-    const { text, userInput } = useTypingStore();
+    const { text, userInput, language, keyStats } = useTypingStore();
 
     // Determine the next expected character
     const nextCharIndex = userInput.length;
     const nextChar = text[nextCharIndex];
 
-    // Map characters to key codes (simplified mapping)
-    // In a real app, we'd need a more robust mapping or look up by char
-    // For now, we'll rely on the visual feedback of pressed keys
-    // and maybe highlight the expected key if we can map it back to a code.
+    const layout = KEYBOARD_LAYOUTS[language] || KEYBOARD_LAYOUTS.en;
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -40,43 +38,53 @@ export const VirtualKeyboard = () => {
         };
     }, []);
 
-    // Helper to find key code for a character (basic implementation)
-    const getKeyCodeForChar = (char: string | undefined) => {
-        if (!char) return null;
-        const lower = char.toLowerCase();
-        // Search in layout
-        for (const row of KEYBOARD_LAYOUT) {
-            for (const keyConfig of row) {
-                if (keyConfig.key === lower || (keyConfig.key === char)) {
-                    return keyConfig.code;
-                }
-                // Handle shifted keys (basic)
-                if (keyConfig.key === '1' && char === '!') return keyConfig.code;
-                // ... add more mappings as needed
+    const getKeyColor = (keyChar: string) => {
+        if (!keyChar) return null;
+
+        const lowerChar = keyChar.toLowerCase();
+        const stats = keyStats?.[lowerChar];
+
+        if (stats && stats.total > 0) {
+            const errorRate = stats.errors / stats.total;
+            // Interpolate between default and red based on error rate
+            // Max redness at 20% error rate for visibility
+            const intensity = Math.min(1, errorRate * 5);
+            if (intensity > 0) {
+                return `rgba(239, 68, 68, ${intensity * 0.5})`; // Red with opacity
             }
         }
-        if (char === ' ') return 'Space';
         return null;
     };
 
-    const nextKeyCode = getKeyCodeForChar(nextChar);
-
     return (
         <div className="flex flex-col gap-2 p-4 bg-background/50 backdrop-blur-sm rounded-xl border border-border/50 shadow-xl">
-            {KEYBOARD_LAYOUT.map((row, rowIndex) => (
+            {layout.map((row, rowIndex) => (
                 <div key={rowIndex} className="flex justify-center gap-2">
                     {row.map((keyConfig) => {
                         const isActive = activeKeys.has(keyConfig.code);
-                        const isNext = keyConfig.code === nextKeyCode;
+                        const isNext = keyConfig.key.toLowerCase() === nextChar?.toLowerCase();
+                        const heatmapColor = getKeyColor(keyConfig.key);
 
                         return (
-                            <Key
+                            <motion.div
                                 key={keyConfig.code}
-                                label={keyConfig.key}
-                                width={keyConfig.width}
-                                isActive={isActive}
-                                isNext={isNext}
-                            />
+                                animate={{
+                                    scale: isActive ? 0.95 : 1,
+                                    backgroundColor: isActive
+                                        ? "hsl(var(--primary))"
+                                        : isNext
+                                            ? "hsl(var(--primary) / 0.3)"
+                                            : heatmapColor || "hsl(var(--secondary) / 0.3)",
+                                }}
+                                className={cn(
+                                    "flex items-center justify-center rounded-lg text-sm font-bold transition-colors duration-100 select-none border border-border/30",
+                                    keyConfig.width || "w-10 h-10",
+                                    isActive ? "text-primary-foreground border-primary" : "text-foreground",
+                                    isNext && "border-primary/50 shadow-[0_0_10px_rgba(var(--primary),0.3)]"
+                                )}
+                            >
+                                {keyConfig.key}
+                            </motion.div>
                         );
                     })}
                 </div>

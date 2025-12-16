@@ -3,10 +3,13 @@
 import React, { useEffect, useRef } from 'react';
 import { useTypingStore } from '@/store/useTypingStore';
 import { cn } from '@/lib/utils';
+import { motion } from 'framer-motion';
+import { useTypingSound } from '@/hooks/useTypingSound';
 
 export const TypingArea = () => {
     const { text, userInput, setUserInput, isFinished, startTest } = useTypingStore();
     const inputRef = useRef<HTMLInputElement>(null);
+    const { playSound } = useTypingSound();
 
     // Focus input on mount and click
     useEffect(() => {
@@ -22,7 +25,11 @@ export const TypingArea = () => {
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setUserInput(e.target.value);
+        const newValue = e.target.value;
+        if (newValue.length > userInput.length) {
+            playSound();
+        }
+        setUserInput(newValue);
     };
 
     // Render text with highlighting
@@ -51,9 +58,12 @@ export const TypingArea = () => {
 
     return (
         <div
-            className="relative w-full max-w-4xl mx-auto p-8 min-h-[200px] flex items-center justify-center text-3xl font-mono leading-relaxed cursor-text outline-none"
+            className="relative w-full max-w-5xl mx-auto p-8 flex items-center justify-center outline-none group"
             onClick={handleClick}
         >
+            {/* Focus Glow Effect */}
+            <div className="absolute inset-0 bg-gradient-to-r from-primary/5 via-secondary/5 to-primary/5 rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-xl" />
+
             {/* Hidden input to capture typing */}
             <input
                 ref={inputRef}
@@ -65,21 +75,27 @@ export const TypingArea = () => {
                 disabled={isFinished}
             />
 
-            <div className="flex flex-wrap break-all whitespace-pre-wrap">
+            <div className="relative z-10 text-2xl md:text-3xl font-mono leading-relaxed tracking-wide text-center break-words w-full">
                 {renderText()}
             </div>
 
             {isFinished && (
-                <div className="absolute inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-10">
-                    <div className="text-center">
-                        <h2 className="text-4xl font-bold text-primary mb-4">Test Finished!</h2>
+                <div className="absolute inset-0 flex items-center justify-center z-20">
+                    <div className="absolute inset-0 bg-background/60 backdrop-blur-sm rounded-3xl" />
+                    <motion.div
+                        initial={{ scale: 0.9, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        className="relative bg-card border border-border p-8 rounded-2xl shadow-2xl text-center"
+                    >
+                        <h2 className="text-3xl font-black text-primary mb-2">COMPLETE</h2>
+                        <p className="text-muted-foreground mb-6">Great run! Ready for the next level?</p>
                         <button
                             onClick={startTest}
-                            className="px-6 py-3 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+                            className="px-8 py-3 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-full transition-all hover:scale-105 active:scale-95 shadow-lg shadow-primary/25"
                         >
-                            Try Again
+                            Restart Mission
                         </button>
-                    </div>
+                    </motion.div>
                 </div>
             )}
         </div>
