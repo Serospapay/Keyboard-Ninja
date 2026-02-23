@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KEYBOARD_LAYOUTS } from '@/lib/keyboardLayout';
 import { useTypingStore } from '@/store/useTypingStore';
 import { motion } from 'framer-motion';
@@ -8,7 +8,10 @@ import { cn } from '@/lib/utils';
 
 export const VirtualKeyboard = () => {
     const [activeKeys, setActiveKeys] = useState<Set<string>>(new Set());
-    const { text, userInput, language, keyStats } = useTypingStore();
+    const text = useTypingStore((s) => s.text);
+    const userInput = useTypingStore((s) => s.userInput);
+    const language = useTypingStore((s) => s.language);
+    const keyStats = useTypingStore((s) => s.keyStats);
 
     // Determine the next expected character
     const nextCharIndex = userInput.length;
@@ -18,6 +21,7 @@ export const VirtualKeyboard = () => {
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.repeat) return;
             setActiveKeys((prev) => new Set(prev).add(e.code));
         };
 
@@ -57,17 +61,20 @@ export const VirtualKeyboard = () => {
     };
 
     return (
-        <div className="flex flex-col gap-2 p-4 bg-background/50 backdrop-blur-sm rounded-xl border border-border/50 shadow-xl">
+        <div className="flex flex-col gap-2 md:gap-2.5 p-4 md:p-5 bg-background/50 backdrop-blur-sm rounded-xl border border-border/50 shadow-xl max-w-4xl mx-auto" role="img" aria-hidden="true">
             {layout.map((row, rowIndex) => (
-                <div key={rowIndex} className="flex justify-center gap-2">
+                <div key={rowIndex} className="flex justify-center gap-1.5 md:gap-2">
                     {row.map((keyConfig) => {
                         const isActive = activeKeys.has(keyConfig.code);
                         const isNext = keyConfig.key.toLowerCase() === nextChar?.toLowerCase();
                         const heatmapColor = getKeyColor(keyConfig.key);
 
+                        const keySize = 2.75;
+                        const keyWidth = keyConfig.width ? `${keyConfig.width * keySize}rem` : `${keySize}rem`;
                         return (
                             <motion.div
                                 key={keyConfig.code}
+                                style={{ width: keyWidth, minWidth: keyWidth, height: '2.75rem' }}
                                 animate={{
                                     scale: isActive ? 0.95 : 1,
                                     backgroundColor: isActive
@@ -77,10 +84,9 @@ export const VirtualKeyboard = () => {
                                             : heatmapColor || "hsl(var(--secondary) / 0.3)",
                                 }}
                                 className={cn(
-                                    "flex items-center justify-center rounded-lg text-sm font-bold transition-colors duration-100 select-none border border-border/30",
-                                    keyConfig.width || "w-10 h-10",
+                                    "flex items-center justify-center rounded-lg text-xs md:text-sm font-bold transition-colors duration-100 select-none border border-border/30 touch-manipulation",
                                     isActive ? "text-primary-foreground border-primary" : "text-foreground",
-                                    isNext && "border-primary/50 shadow-[0_0_10px_rgba(var(--primary),0.3)]"
+                                    isNext && "border-primary/50 shadow-[0_0_10px_hsl(var(--primary)_/_0.3)]"
                                 )}
                             >
                                 {keyConfig.key}

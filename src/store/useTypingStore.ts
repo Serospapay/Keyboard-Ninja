@@ -1,6 +1,13 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { Language } from '@/lib/keyboardLayout';
 import { fetchText } from '@/lib/textService';
+
+const STORAGE_KEY = 'keyboard-ninja-preferences';
+
+export type TestDurationSec = 15 | 30 | 60 | 120 | null;
+export type TextLength = 'short' | 'medium' | 'long';
+export type Theme = 'light' | 'dark';
 
 interface HistoryPoint {
   name: string;
@@ -21,28 +28,42 @@ interface TypingState {
   isLoading: boolean;
   keyStats: Record<string, { total: number; errors: number }>;
 
-  // Ghost Mode State
   mode: 'practice' | 'race';
   gameState: 'idle' | 'racing' | 'won' | 'lost';
   ghostWpm: number;
-  ghostProgress: number; // 0-100
+  ghostProgress: number;
+  soundEnabled: boolean;
+  soundVolume: number; // 0-100
+  strictMode: boolean;
+  testDurationSec: TestDurationSec;
+  textLength: TextLength;
+  theme: Theme;
+  isPaused: boolean;
+  pausedAt: number | null;
+  totalPausedMs: number;
 
-  // Actions
   setText: (text: string) => void;
   setUserInput: (input: string) => void;
   startTest: () => Promise<void>;
-  resetTest: () => Promise<void>;
   setLanguage: (lang: Language) => Promise<void>;
   fetchNewText: () => Promise<void>;
-
-  // Ghost Actions
   setMode: (mode: 'practice' | 'race') => void;
   setGhostWpm: (wpm: number) => void;
   setGhostProgress: (progress: number) => void;
   setGameState: (state: 'idle' | 'racing' | 'won' | 'lost') => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  setSoundVolume: (v: number) => void;
+  setStrictMode: (v: boolean) => void;
+  setTestDurationSec: (v: TestDurationSec) => void;
+  setTextLength: (v: TextLength) => void;
+  setTheme: (v: Theme) => void;
+  togglePause: () => void;
+  saveResult: (wpm: number, accuracy: number) => Promise<void>;
 }
 
-export const useTypingStore = create<TypingState>((set, get) => ({
+export const useTypingStore = create<TypingState>()(
+  persist(
+    (set, get) => ({
   text: '',
   userInput: '',
   startTime: null,
@@ -61,18 +82,55 @@ export const useTypingStore = create<TypingState>((set, get) => ({
   gameState: 'idle',
   ghostWpm: 60,
   ghostProgress: 0,
+  soundEnabled: true,
+  soundVolume: 80,
+  strictMode: false,
+  testDurationSec: null,
+  textLength: 'medium',
+  theme: 'dark',
+  isPaused: false,
+  pausedAt: null,
+  totalPausedMs: 0,
 
-  setText: (text) => set({ text, userInput: '', isFinished: false, startTime: null, endTime: null, history: [], gameState: 'idle', ghostProgress: 0 }),
+  setText: (text) => set({ text, userInput: '', isFinished: false, startTime: null, endTime: null, history: [], gameState: 'idle', ghostProgress: 0, isPaused: false, pausedAt: null, totalPausedMs: 0 }),
 
   setMode: (mode) => set({ mode, gameState: 'idle', ghostProgress: 0 }),
   setGhostWpm: (ghostWpm) => set({ ghostWpm }),
   setGhostProgress: (ghostProgress) => set({ ghostProgress }),
   setGameState: (gameState) => set({ gameState }),
+  setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
+  setSoundVolume: (soundVolume) => set({ soundVolume }),
+  setStrictMode: (strictMode) => set({ strictMode }),
+  setTestDurationSec: (testDurationSec) => set({ testDurationSec }),
+  setTextLength: (textLength) => set({ textLength }),
+  setTheme: (theme) => set({ theme }),
+  togglePause: () => {
+    const { isPaused, pausedAt, startTime } = get();
+    if (!startTime) return;
+    if (isPaused && pausedAt != null) {
+      const added = Date.now() - pausedAt;
+      set({ isPaused: false, pausedAt: null, totalPausedMs: get().totalPausedMs + added });
+    } else {
+      set({ isPaused: true, pausedAt: Date.now() });
+    }
+  },
+
+  saveResult: async (wpm, accuracy) => {
+    try {
+      await fetch('/api/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wpm, accuracy }),
+      });
+    } catch {
+      // ignore
+    }
+  },
 
   fetchNewText: async () => {
-    const { language } = get();
+    const { language, textLength } = get();
     set({ isLoading: true });
-    const newText = await fetchText(language);
+    const newText = await fetchText(language, textLength);
     set({
       text: newText,
       userInput: '',
@@ -82,13 +140,17 @@ export const useTypingStore = create<TypingState>((set, get) => ({
       history: [],
       isLoading: false,
       gameState: 'idle',
-      ghostProgress: 0
+      ghostProgress: 0,
+      isPaused: false,
+      pausedAt: null,
+      totalPausedMs: 0
     });
   },
 
   setLanguage: async (language) => {
+    const { textLength } = get();
     set({ language, isLoading: true });
-    const newText = await fetchText(language);
+    const newText = await fetchText(language, textLength);
     set({
       text: newText,
       userInput: '',
@@ -98,17 +160,36 @@ export const useTypingStore = create<TypingState>((set, get) => ({
       history: [],
       isLoading: false,
       gameState: 'idle',
-      ghostProgress: 0
+      ghostProgress: 0,
+      isPaused: false,
+      pausedAt: null,
+      totalPausedMs: 0
     });
   },
 
   setUserInput: (input) => {
-    const { text, startTime, isFinished, history, keyStats, mode, gameState } = get();
-    if (isFinished || gameState === 'lost') return;
+    const { text, startTime, isFinished, history, keyStats, mode, gameState, isPaused, totalPausedMs, testDurationSec } = get();
+    if (isFinished || gameState === 'lost' || isPaused) return;
 
-    // Start timer on first input
     const now = Date.now();
     const newStartTime = startTime || now;
+    const elapsedMs = newStartTime ? now - newStartTime - totalPausedMs : 0;
+    if (testDurationSec != null && elapsedMs >= testDurationSec * 1000) {
+      const errors = input.split('').reduce((acc, char, i) => (char !== text[i] ? acc + 1 : acc), 0);
+      const timeMin = elapsedMs / 1000 / 60;
+      const wpm = timeMin > 0 ? Math.round((input.length / 5) / timeMin) : 0;
+      const accuracy = input.length > 0 ? Math.max(0, ((input.length - errors) / input.length) * 100) : 100;
+      if (mode === 'practice') get().saveResult(wpm, accuracy);
+      set({
+        isFinished: true,
+        endTime: now,
+        wpm,
+        accuracy,
+        errors,
+        userInput: input,
+      });
+      return;
+    }
 
     // Start race if needed
     let newGameState = gameState;
@@ -143,7 +224,7 @@ export const useTypingStore = create<TypingState>((set, get) => ({
       ? Math.max(0, ((input.length - errors) / input.length) * 100)
       : 100;
 
-    const timeElapsed = (now - newStartTime) / 1000 / 60; // in minutes
+    const timeElapsed = (now - newStartTime - totalPausedMs) / 1000 / 60; // in minutes
     const wpm = timeElapsed > 0 ? Math.round((input.length / 5) / timeElapsed) : 0;
 
     // Check if finished
@@ -152,6 +233,11 @@ export const useTypingStore = create<TypingState>((set, get) => ({
 
     if (newIsFinished && mode === 'race') {
       newGameState = 'won';
+    }
+
+    if (newIsFinished && mode === 'practice') {
+      const { saveResult } = get();
+      saveResult(wpm, accuracy);
     }
 
     // Update history every 5 characters or if finished
@@ -181,9 +267,18 @@ export const useTypingStore = create<TypingState>((set, get) => ({
     const { fetchNewText } = get();
     await fetchNewText();
   },
-
-  resetTest: async () => {
-    const { fetchNewText } = get();
-    await fetchNewText();
-  },
-}));
+}),
+    {
+      name: STORAGE_KEY,
+      partialize: (s) => ({
+        language: s.language,
+        soundEnabled: s.soundEnabled,
+        soundVolume: s.soundVolume,
+        strictMode: s.strictMode,
+        testDurationSec: s.testDurationSec,
+        textLength: s.textLength,
+        theme: s.theme,
+      }),
+    }
+  )
+);

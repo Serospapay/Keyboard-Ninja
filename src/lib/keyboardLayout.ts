@@ -1,7 +1,6 @@
 export interface KeyConfig {
     key: string;
-    label?: string;
-    width?: number; // multiplier of standard key width
+    width?: number;
     code: string;
 }
 
@@ -155,6 +154,3 @@ export const KEYBOARD_LAYOUTS: Record<Language, KeyConfig[][]> = {
         ],
     ]
 };
-
-// Keep backward compatibility for now if needed, or just use KEYBOARD_LAYOUTS.en
-export const KEYBOARD_LAYOUT = KEYBOARD_LAYOUTS.en;

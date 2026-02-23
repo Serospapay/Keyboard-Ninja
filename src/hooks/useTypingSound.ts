@@ -1,12 +1,11 @@
 import { useRef, useEffect, useCallback } from 'react';
 
-export const useTypingSound = (enabled: boolean = true) => {
+export const useTypingSound = (enabled: boolean = true, volume: number = 100) => {
     const audioContextRef = useRef<AudioContext | null>(null);
+    const volumeRef = useRef(volume);
+    volumeRef.current = Math.max(0, Math.min(100, volume)) / 100;
 
     useEffect(() => {
-        // Initialize AudioContext on user interaction if needed, 
-        // but here we just prepare the ref.
-        // Real initialization often needs a user gesture, but we can try lazy init.
         const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (AudioContextClass) {
             audioContextRef.current = new AudioContextClass();
@@ -43,10 +42,10 @@ export const useTypingSound = (enabled: boolean = true) => {
         filter.frequency.setValueAtTime(800, t);
         filter.frequency.exponentialRampToValueAtTime(100, t + 0.1);
 
-        // Envelope (Attack, Decay)
+        const vol = volumeRef.current;
         gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(0.3, t + 0.01); // Attack
-        gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1); // Decay
+        gain.gain.linearRampToValueAtTime(0.3 * vol, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.01 * vol, t + 0.1);
 
         // Connect graph
         osc.connect(filter);
@@ -66,8 +65,8 @@ export const useTypingSound = (enabled: boolean = true) => {
         clickOsc.frequency.exponentialRampToValueAtTime(1000, t + 0.02);
 
         clickGain.gain.setValueAtTime(0, t);
-        clickGain.gain.linearRampToValueAtTime(0.05, t + 0.005);
-        clickGain.gain.exponentialRampToValueAtTime(0.01, t + 0.02);
+        clickGain.gain.linearRampToValueAtTime(0.05 * volumeRef.current, t + 0.005);
+        clickGain.gain.exponentialRampToValueAtTime(0.01 * volumeRef.current, t + 0.02);
 
         clickOsc.connect(clickGain);
         clickGain.connect(ctx.destination);

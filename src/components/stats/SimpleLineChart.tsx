@@ -1,6 +1,5 @@
 "use client";
 
-import React from 'react';
 import { motion } from 'framer-motion';
 
 interface DataPoint {
@@ -14,11 +13,11 @@ interface SimpleLineChartProps {
     height?: number;
 }
 
-export const SimpleLineChart: React.FC<SimpleLineChartProps> = ({
+export function SimpleLineChart({
     data,
     color = "currentColor",
     height = 200
-}) => {
+}: SimpleLineChartProps) {
     if (!data || data.length === 0) return null;
 
     const padding = 20;
@@ -106,4 +105,4 @@ export const SimpleLineChart: React.FC<SimpleLineChartProps> = ({
             </div>
         </div>
     );
-};
+}
