@@ -20,6 +20,8 @@ export const useTypingSound = (enabled: boolean = true, volume: number = 100) =>
         if (!enabled || !audioContextRef.current) return;
 
         const ctx = audioContextRef.current;
+        const vol = volumeRef.current;
+        if (vol <= 0) return;
 
         // Resume context if suspended (browser policy)
         if (ctx.state === 'suspended') {
@@ -42,7 +44,6 @@ export const useTypingSound = (enabled: boolean = true, volume: number = 100) =>
         filter.frequency.setValueAtTime(800, t);
         filter.frequency.exponentialRampToValueAtTime(100, t + 0.1);
 
-        const vol = volumeRef.current;
         gain.gain.setValueAtTime(0, t);
         gain.gain.linearRampToValueAtTime(0.3 * vol, t + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.01 * vol, t + 0.1);
@@ -65,8 +66,8 @@ export const useTypingSound = (enabled: boolean = true, volume: number = 100) =>
         clickOsc.frequency.exponentialRampToValueAtTime(1000, t + 0.02);
 
         clickGain.gain.setValueAtTime(0, t);
-        clickGain.gain.linearRampToValueAtTime(0.05 * volumeRef.current, t + 0.005);
-        clickGain.gain.exponentialRampToValueAtTime(0.01 * volumeRef.current, t + 0.02);
+        clickGain.gain.linearRampToValueAtTime(0.05 * vol, t + 0.005);
+        clickGain.gain.exponentialRampToValueAtTime(0.01 * vol, t + 0.02);
 
         clickOsc.connect(clickGain);
         clickGain.connect(ctx.destination);

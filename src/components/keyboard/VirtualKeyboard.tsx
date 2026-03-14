@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 
 export const VirtualKeyboard = () => {
     const [activeKeys, setActiveKeys] = useState<Set<string>>(new Set());
+    const [capsLockEnabled, setCapsLockEnabled] = useState(false);
     const text = useTypingStore((s) => s.text);
     const userInput = useTypingStore((s) => s.userInput);
     const language = useTypingStore((s) => s.language);
@@ -20,7 +21,12 @@ export const VirtualKeyboard = () => {
     const layout = KEYBOARD_LAYOUTS[language] || KEYBOARD_LAYOUTS.en;
 
     useEffect(() => {
+        const updateCapsLockState = (event: KeyboardEvent) => {
+            setCapsLockEnabled(event.getModifierState('CapsLock'));
+        };
+
         const handleKeyDown = (e: KeyboardEvent) => {
+            updateCapsLockState(e);
             if (e.repeat) return;
             setActiveKeys((prev) => new Set(prev).add(e.code));
         };
@@ -31,16 +37,61 @@ export const VirtualKeyboard = () => {
                 next.delete(e.code);
                 return next;
             });
+            updateCapsLockState(e);
+        };
+
+        const handleWindowBlur = () => {
+            setActiveKeys(new Set());
         };
 
         window.addEventListener('keydown', handleKeyDown);
         window.addEventListener('keyup', handleKeyUp);
+        window.addEventListener('blur', handleWindowBlur);
 
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
             window.removeEventListener('keyup', handleKeyUp);
+            window.removeEventListener('blur', handleWindowBlur);
         };
     }, []);
+
+    const shiftPressed = activeKeys.has('ShiftLeft') || activeKeys.has('ShiftRight');
+    const useUppercaseLayer = capsLockEnabled !== shiftPressed;
+
+    const SHIFT_SYMBOL_MAP: Record<string, string> = {
+        '`': '~',
+        "'": '"',
+        '1': '!',
+        '2': '@',
+        '3': '#',
+        '4': '$',
+        '5': '%',
+        '6': '^',
+        '7': '&',
+        '8': '*',
+        '9': '(',
+        '0': ')',
+        '-': '_',
+        '=': '+',
+        '[': '{',
+        ']': '}',
+        '\\': '|',
+        ';': ':',
+        ',': '<',
+        '.': '>',
+        '/': '?',
+    };
+
+    const formatKeyLabel = (keyChar: string) => {
+        if (!keyChar || keyChar.length > 1) return keyChar;
+        if (useUppercaseLayer) {
+            if (SHIFT_SYMBOL_MAP[keyChar]) {
+                return SHIFT_SYMBOL_MAP[keyChar];
+            }
+            return keyChar.toUpperCase();
+        }
+        return keyChar.toLowerCase();
+    };
 
     const getKeyColor = (keyChar: string) => {
         if (!keyChar) return null;
@@ -65,9 +116,11 @@ export const VirtualKeyboard = () => {
             {layout.map((row, rowIndex) => (
                 <div key={rowIndex} className="flex justify-center gap-1.5 md:gap-2">
                     {row.map((keyConfig) => {
-                        const isActive = activeKeys.has(keyConfig.code);
-                        const isNext = keyConfig.key.toLowerCase() === nextChar?.toLowerCase();
-                        const heatmapColor = getKeyColor(keyConfig.key);
+                        const displayedKey = formatKeyLabel(keyConfig.key);
+                        const isCapsLockKey = keyConfig.code === 'CapsLock';
+                        const isActive = isCapsLockKey ? capsLockEnabled : activeKeys.has(keyConfig.code);
+                        const isNext = displayedKey.toLowerCase() === nextChar?.toLowerCase();
+                        const heatmapColor = getKeyColor(displayedKey);
 
                         const keySize = 2.75;
                         const keyWidth = keyConfig.width ? `${keyConfig.width * keySize}rem` : `${keySize}rem`;
@@ -89,7 +142,7 @@ export const VirtualKeyboard = () => {
                                     isNext && "border-primary/50 shadow-[0_0_10px_hsl(var(--primary)_/_0.3)]"
                                 )}
                             >
-                                {keyConfig.key}
+                                {displayedKey}
                             </motion.div>
                         );
                     })}
