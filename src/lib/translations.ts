@@ -44,6 +44,10 @@ export const TRANSLATIONS = {
         history: 'History',
         volume: 'Volume',
         pause: 'Pause',
+        close: 'Close',
+        loading: 'Loading...',
+        noResults: 'No results yet',
+        loadResultsError: 'Failed to load results',
     },
     uk: {
         title: 'КЛАВІАТУРНИЙ',
@@ -90,5 +94,9 @@ export const TRANSLATIONS = {
         history: 'Історія',
         volume: 'Гучність',
         pause: 'Пауза',
+        close: 'Закрити',
+        loading: 'Завантаження...',
+        noResults: 'Немає результатів',
+        loadResultsError: 'Помилка завантаження результатів',
     }
 } as const;

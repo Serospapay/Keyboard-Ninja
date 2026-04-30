@@ -16,17 +16,41 @@ export function ResultsHistory({ open, onClose }: { open: boolean; onClose: () =
     const language = useTypingStore((s) => s.language);
     const [results, setResults] = useState<Result[]>([]);
     const [loading, setLoading] = useState(false);
+    const [hasError, setHasError] = useState(false);
     const t = TRANSLATIONS[language];
 
     useEffect(() => {
         if (!open) return;
-        setLoading(true);
-        fetch('/api/results')
-            .then((r) => r.json())
-            .then((data) => {
-                setResults(Array.isArray(data) ? data.slice(-20).reverse() : []);
-            })
-            .finally(() => setLoading(false));
+        let cancelled = false;
+
+        const loadResults = async () => {
+            setLoading(true);
+            setHasError(false);
+            try {
+                const response = await fetch('/api/results');
+                if (!response.ok) {
+                    throw new Error('Failed to load results');
+                }
+                const data: unknown = await response.json();
+                if (!cancelled) {
+                    setResults(Array.isArray(data) ? data.slice(-20).reverse() : []);
+                }
+            } catch {
+                if (!cancelled) {
+                    setResults([]);
+                    setHasError(true);
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        loadResults();
+        return () => {
+            cancelled = true;
+        };
     }, [open]);
 
     if (!open) return null;
@@ -58,16 +82,18 @@ export function ResultsHistory({ open, onClose }: { open: boolean; onClose: () =
                         type="button"
                         onClick={onClose}
                         className="p-2 rounded-lg hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-primary"
-                        aria-label="Close"
+                        aria-label={t.close}
                     >
-                        Close
+                        {t.close}
                     </button>
                 </div>
                 <div className="flex-1 overflow-auto p-4">
                     {loading ? (
-                        <p className="text-muted-foreground text-sm">{language === 'uk' ? 'Завантаження...' : 'Loading...'}</p>
+                        <p className="text-muted-foreground text-sm">{t.loading}</p>
+                    ) : hasError ? (
+                        <p className="text-destructive text-sm">{t.loadResultsError}</p>
                     ) : results.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">{language === 'uk' ? 'Немає результатів' : 'No results yet'}</p>
+                        <p className="text-muted-foreground text-sm">{t.noResults}</p>
                     ) : (
                         <ul className="space-y-2">
                             {results.map((r) => (
@@ -75,7 +101,7 @@ export function ResultsHistory({ open, onClose }: { open: boolean; onClose: () =
                                     key={r.id}
                                     className="flex justify-between items-center py-2 px-3 rounded-lg bg-secondary/30 text-sm"
                                 >
-                                    <span className="tabular-nums font-bold text-primary">{r.wpm} WPM</span>
+                                    <span className="tabular-nums font-bold text-primary">{r.wpm} {t.wpm}</span>
                                     <span className="tabular-nums text-muted-foreground">{Math.round(r.accuracy)}%</span>
                                     <span className="text-muted-foreground text-xs">{formatDate(r.date)}</span>
                                 </li>

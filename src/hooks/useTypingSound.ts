@@ -2,8 +2,11 @@ import { useRef, useEffect, useCallback } from 'react';
 
 export const useTypingSound = (enabled: boolean = true, volume: number = 100) => {
     const audioContextRef = useRef<AudioContext | null>(null);
-    const volumeRef = useRef(volume);
-    volumeRef.current = Math.max(0, Math.min(100, volume)) / 100;
+    const volumeRef = useRef(Math.max(0, Math.min(100, volume)) / 100);
+
+    useEffect(() => {
+        volumeRef.current = Math.max(0, Math.min(100, volume)) / 100;
+    }, [volume]);
 
     useEffect(() => {
         const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

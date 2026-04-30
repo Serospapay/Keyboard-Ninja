@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keyboard Ninja — Діаграми (DB + UML)</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="./diagrams.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar__left">
+        <div class="brand">
+          <div class="brand__text">
+            <div class="brand__title">Keyboard Ninja</div>
+            <div class="brand__subtitle">Схема даних БД + діаграма класів проєкту</div>
+          </div>
+        </div>
+      </div>
+      <div class="topbar__right">
+        <div class="segmented" role="tablist" aria-label="Діаграми">
+          <button id="tab-er" class="segmented__btn is-active" role="tab" aria-selected="true" aria-controls="panel-er">
+            Схема даних (DB)
+          </button>
+          <button id="tab-uml" class="segmented__btn" role="tab" aria-selected="false" aria-controls="panel-uml">
+            Діаграма класів (UML)
+          </button>
+        </div>
+        <div class="actions">
+          <button id="btn-fit" class="btn" type="button" title="Підігнати під екран">Fit</button>
+          <div class="dropdown">
+            <button id="btn-export" class="btn btn--primary" type="button" aria-haspopup="menu" aria-expanded="false">
+              Експорт
+            </button>
+            <div id="export-menu" class="dropdown__menu" role="menu" aria-label="Експорт діаграми">
+              <button class="dropdown__item" type="button" role="menuitem" data-export="svg">SVG</button>
+              <button class="dropdown__item" type="button" role="menuitem" data-export="png">PNG</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="stage" aria-label="Полотно діаграми">
+        <div id="panel-er" class="panel is-active" role="tabpanel" aria-labelledby="tab-er">
+          <div class="paper">
+            <div id="er" class="mermaid">
+erDiagram
+  DB_FILE {
+    string path PK
+    json results
+  }
+
+  RESULT {
+    string id PK
+    string date
+    number wpm
+    number accuracy
+  }
+
+  DB_FILE ||--o{ RESULT : stores
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-uml" class="panel" role="tabpanel" aria-labelledby="tab-uml">
+          <div class="paper">
+            <div id="uml" class="mermaid">
+classDiagram
+direction TB
+
+class HomePage {
+  +render(): JSX
+  +bindShortcuts()
+}
+
+class TypingStore {
+  +text: string
+  +userInput: string
+  +wpm: number
+  +accuracy: number
+  +errors: number
+  +mode: practice|race
+  +setUserInput(input)
+  +fetchNewText()
+  +saveResult(wpm, accuracy)
+}
+
+class TypingArea {
+  +handleChange(e)
+  +handleKeyDown(e)
+}
+
+class VirtualKeyboard {
+  +renderLayout(lang)
+  +highlightNextKey()
+}
+
+class GhostEngine {
+  +updateGhost()
+}
+
+class TypingSound {
+  +playSound()
+}
+
+class TextService {
+  +fetchText(lang, length)
+}
+
+class TextApiRoute {
+  +GET(request)
+  +trimToLength(text, maxChars)
+}
+
+class ResultsApiRoute {
+  +GET()
+  +POST(request)
+}
+
+class DbService {
+  +getResults()
+  +addResult(result)
+}
+
+class DB_FILE {
+  +path: db.json
+}
+
+class ResultsHistory {
+  +loadResults()
+  +formatDate(date)
+}
+
+HomePage --> TypingArea : uses
+HomePage --> VirtualKeyboard : uses
+HomePage --> ResultsHistory : opens panel
+HomePage --> GhostEngine : runs hook
+
+TypingArea --> TypingStore : reads/writes
+TypingArea --> TypingSound : play on input
+VirtualKeyboard --> TypingStore : reads state
+GhostEngine --> TypingStore : updates progress
+ResultsHistory --> ResultsApiRoute : GET /api/results
+
+TypingStore --> TextService : fetchNewText()
+TypingStore --> ResultsApiRoute : saveResult()
+TextService --> TextApiRoute : GET /api/text
+
+ResultsApiRoute --> DbService : persist results
+DbService --> DB_FILE : db.json
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer__left">
+        <span class="dot"></span>
+        Локальна автономна сторінка: відкрий <code>standalone-diagrams/index.html</code>
+      </div>
+      <div class="footer__right">
+        Mermaid • Pan/Zoom • Fit • Export SVG/PNG
+      </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvg@4.0.1/lib/umd.js"></script>
+    <script src="./diagrams.js"></script>
+  </body>
+</html>

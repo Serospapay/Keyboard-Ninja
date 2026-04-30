@@ -4,6 +4,10 @@ import { Language } from '@/lib/keyboardLayout';
 import { fetchText } from '@/lib/textService';
 
 const STORAGE_KEY = 'keyboard-ninja-preferences';
+const TEXT_FALLBACKS: Record<Language, string> = {
+  en: 'The quick brown fox jumps over the lazy dog.',
+  uk: "З'їж ще цих м'яких французьких булок, та випий чаю.",
+};
 
 export type TestDurationSec = 15 | 30 | 60 | 120 | null;
 export type TextLength = 'short' | 'medium' | 'long';
@@ -117,54 +121,91 @@ export const useTypingStore = create<TypingState>()(
 
   saveResult: async (wpm, accuracy) => {
     try {
-      await fetch('/api/results', {
+      const response = await fetch('/api/results', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ wpm, accuracy }),
       });
+      if (!response.ok) {
+        throw new Error('Failed to save result');
+      }
     } catch {
-      // ignore
+      // Ignore transient save failures to keep typing flow uninterrupted.
     }
   },
 
   fetchNewText: async () => {
     const { language, textLength } = get();
     set({ isLoading: true });
-    const newText = await fetchText(language, textLength);
-    set({
-      text: newText,
-      userInput: '',
-      isFinished: false,
-      startTime: null,
-      endTime: null,
-      history: [],
-      isLoading: false,
-      gameState: 'idle',
-      ghostProgress: 0,
-      isPaused: false,
-      pausedAt: null,
-      totalPausedMs: 0
-    });
+    try {
+      const newText = await fetchText(language, textLength);
+      set({
+        text: newText,
+        userInput: '',
+        isFinished: false,
+        startTime: null,
+        endTime: null,
+        history: [],
+        isLoading: false,
+        gameState: 'idle',
+        ghostProgress: 0,
+        isPaused: false,
+        pausedAt: null,
+        totalPausedMs: 0
+      });
+    } catch {
+      set({
+        text: TEXT_FALLBACKS[language],
+        userInput: '',
+        isFinished: false,
+        startTime: null,
+        endTime: null,
+        history: [],
+        isLoading: false,
+        gameState: 'idle',
+        ghostProgress: 0,
+        isPaused: false,
+        pausedAt: null,
+        totalPausedMs: 0
+      });
+    }
   },
 
   setLanguage: async (language) => {
     const { textLength } = get();
     set({ language, isLoading: true });
-    const newText = await fetchText(language, textLength);
-    set({
-      text: newText,
-      userInput: '',
-      isFinished: false,
-      startTime: null,
-      endTime: null,
-      history: [],
-      isLoading: false,
-      gameState: 'idle',
-      ghostProgress: 0,
-      isPaused: false,
-      pausedAt: null,
-      totalPausedMs: 0
-    });
+    try {
+      const newText = await fetchText(language, textLength);
+      set({
+        text: newText,
+        userInput: '',
+        isFinished: false,
+        startTime: null,
+        endTime: null,
+        history: [],
+        isLoading: false,
+        gameState: 'idle',
+        ghostProgress: 0,
+        isPaused: false,
+        pausedAt: null,
+        totalPausedMs: 0
+      });
+    } catch {
+      set({
+        text: TEXT_FALLBACKS[language],
+        userInput: '',
+        isFinished: false,
+        startTime: null,
+        endTime: null,
+        history: [],
+        isLoading: false,
+        gameState: 'idle',
+        ghostProgress: 0,
+        isPaused: false,
+        pausedAt: null,
+        totalPausedMs: 0
+      });
+    }
   },
 
   setUserInput: (input) => {

@@ -11,19 +11,24 @@ export const useGhostEngine = () => {
 
     useEffect(() => {
         if (mode !== 'race' || gameState !== 'racing') {
+            if (rafIdRef.current != null) {
+                cancelAnimationFrame(rafIdRef.current);
+            }
             rafIdRef.current = null;
             return;
         }
 
         const updateGhost = () => {
-            const startTime = useTypingStore.getState().startTime;
+            const { startTime, totalPausedMs, isPaused, pausedAt } = useTypingStore.getState();
             if (!startTime || textLength === 0) {
                 rafIdRef.current = requestAnimationFrame(updateGhost);
                 return;
             }
 
             const now = Date.now();
-            const elapsedMinutes = (now - startTime) / 1000 / 60;
+            const pausedOffset = isPaused && pausedAt != null ? now - pausedAt : 0;
+            const elapsedMs = Math.max(0, now - startTime - totalPausedMs - pausedOffset);
+            const elapsedMinutes = elapsedMs / 1000 / 60;
             const expectedChars = ghostWpm * 5 * elapsedMinutes;
             const progress = Math.min(100, (expectedChars / textLength) * 100);
 
